@@ -1,23 +1,27 @@
-# ENTERPRISE MULTIMODAL RAG
+# GRAPH RAG PERSONAL SECOND BRAIN
 
-Intelligence Platform | Development Roadmap & Technology Revision Guide
+Personal Knowledge Graph | Phase-by-phase build and progress tracker
 
-2026 Edition  •  Phase-by-phase implementation  •  Beginner-friendly engineering reference
+2026 Edition • Working project tracker • Beginner-friendly engineering reference
 
-Project objective: Build a production-oriented application that lets users upload enterprise documents, ask grounded questions in text or speech, and receive cited answers in English, Hindi or Hinglish.
+Project objective: Build a personal “second brain” that ingests PDFs, articles, YouTube material and voice notes; connects people, concepts and sources in a knowledge graph; and answers multi-hop questions with evidence and an interactive graph view.
+
+Chosen direction: **Option 3 — Knowledge Graphs / GraphRAG.** Voice and multimodal ingestion support this goal; browser agents are out of scope for now.
+
+Status key: `[x]` = implementation exists in this repo; `[ ]` = not implemented. “Implemented” does not mean verified end to end. The current focus is Phase 1 verification.
 
 ## Project status — where we actually are
 
 | Area | Current state |
 | --- | --- |
-| Git | Phase 1 branch planned: phase/01-core-rag; verify commit and push state locally |
-| Backend | FastAPI /health and POST /documents/ingest working in local development |
-| Documents | Text-based PDF extraction with PyMuPDF |
-| Chunking | FixedSizeChunker implemented; semantic chunking NOT implemented |
-| Embeddings / vector DB | Not yet implemented |
-| Frontend / voice | Not yet implemented |
+| Git | Current branch: `phase/01-core-rag`; working tree has uncommitted Phase 1 changes |
+| Backend | FastAPI `/health`, `/ready`, PDF ingestion and per-document question endpoint are implemented (verify locally before release) |
+| Documents | Text-based PDF extraction with PyMuPDF; scanned PDF OCR is not implemented |
+| Chunking | `FixedSizeChunker` implemented; semantic chunking NOT implemented |
+| Embeddings / vector DB | `all-MiniLM-L6-v2` embeddings and PostgreSQL/pgvector storage and cosine retrieval are implemented; setup is documented in README |
+| Graph / frontend / voice | Not implemented yet |
 
-Important: A successful PDF upload is an ingestion prototype, not a complete RAG system. Keep this guide updated as features are implemented.
+Important: This is an early single-key local prototype, not a production system. Authentication is not user- or tenant-aware. Update the tracker as work lands; only mark a feature done after its code exists, and record verification separately.
 
 ## How to use this document
 
@@ -26,23 +30,23 @@ Important: A successful PDF upload is an ingestion prototype, not a complete RAG
 - Mark technology choices as planned until they have been installed, integrated and tested.
 - Prefer a modular monolith and simple baselines; introduce complex orchestration only when measured needs justify it.
 
-## System architecture
+## Target system architecture
 
-Next.js (browser UI) → FastAPI (API + orchestration) → ingestion / chunking / embedding / retrieval / answer generation. PostgreSQL + pgvector stores document metadata and embeddings; object storage stores originals; Redis + worker handles long-running jobs. Voice connects microphone input and spoken output to the same permission-checked RAG retrieval pipeline.
+Sources (PDFs, saved articles, YouTube transcripts, voice notes) → extract/transcribe → chunk and embed → entity/relation extraction → knowledge graph + vector index → hybrid graph/vector retrieval → cited answer. A web UI will show notes, answers, citations and an interactive graph. Keep original source references attached to every extracted fact and relationship.
 
 ## Five-phase roadmap at a glance
 
 | Phase | Target window | Release | Core outcome |
 | --- | --- | --- | --- |
-| 1. Core PDF RAG | Weeks 1–2 | v0.1 | End-to-end PDF Q&A with citations |
-| 2. Multimodal + Voice MVP | Weeks 3–5 | v0.2 | OCR, hybrid retrieval, voice conversation prototype |
-| 3. Enterprise Security + Voice Hardening | Weeks 6–8 | v0.3 | Identity, tenants, ACL, secure multilingual voice |
-| 4. Agentic RAG + GraphRAG | Weeks 9–13 | v0.4 | Bounded tools, workflows, graph exploration |
-| 5. Production Excellence | Weeks 14–20 | v1.0 | Evaluation, monitoring, reliability, scaling |
+| 1. Core source Q&A | Current | v0.1 | Working local PDF ingestion and cited Q&A baseline |
+| 2. Personal source capture | Next | v0.2 | Add articles, YouTube transcripts and voice notes |
+| 3. Knowledge graph + GraphRAG | After source capture | v0.3 | Multi-hop answers and interactive connection map |
+| 4. Personal product + privacy | Later | v0.4 | Usable UI, identity, ownership, deletion and privacy controls |
+| 5. Production + evaluation | Later | v1.0 | Measured quality, reliability, deployment and operations |
 
-## Phase 1 — Core PDF RAG (Weeks 1–2)
+## Phase 1 — Core source Q&A (current)
 
-Goal: A user uploads a text-based PDF and asks a question; the system returns a source-grounded answer with a page citation. Deploy a minimal usable version.
+Goal: Establish a reliable text-PDF baseline before adding graph complexity. A user uploads a PDF and gets a grounded answer with a page citation.
 
 ### Build order
 
@@ -77,101 +81,85 @@ Upload a sample PDF → index it → ask at least five questions → receive rel
 | Playwright | Browser-level end-to-end tests |
 | Docker + GitHub Actions | Reproducible environments and automated CI |
 
-### Current immediate next step
+### Phase 1 tracker
 
-Implement embeddings.py with a single embedding model and a reproducible interface. First verify embeddings on two sample sentences; then add PostgreSQL/pgvector persistence. No semantic chunking work is required yet.
+- [x] FastAPI app with `/health` and database `/ready` endpoints
+- [x] PDF upload endpoint with MIME-type and 10 MB checks
+- [x] PyMuPDF text extraction and page-aware fixed-size chunks
+- [x] Sentence-transformer embeddings for documents and questions
+- [x] PostgreSQL/pgvector document and chunk models plus schema initializer
+- [x] Cosine top-five retrieval scoped to one document
+- [x] OpenAI-compatible answer generation with source chunk IDs and citations
+- [x] Shared bearer API key gate for upload and Q&A
+- [x] Pinned Python dependencies, `.env.example`, Compose config and local setup README
+- [ ] Run documented setup on this machine and confirm `/ready`
+- [ ] Ingest a sample PDF and verify five questions, page citations and an insufficient-evidence case
+- [ ] Add automated API/retrieval tests and a small answer-quality benchmark
+- [ ] Build the first web UI for source upload, chat and citations
+- [ ] Complete a usable v0.1 checkpoint
 
-## Phase 2 — Multimodal Ingestion, Retrieval & Voice MVP (Weeks 3–5)
+Immediate next step: complete the first two unchecked verification items. Avoid adding GraphRAG until the existing vector baseline works end to end.
 
-Goal: Improve evidence retrieval across PDFs and additional file formats, and deliver the first voice-in/voice-out experience.
+## Phase 2 — Personal source capture
 
-### Multimodal ingestion and retrieval
+Goal: Bring scattered personal knowledge into one source library while preserving where each item came from.
 
-- OCR for scanned PDFs and images: compare Tesseract and managed OCR/Document AI options on real samples.
-- Support DOCX, PPTX, HTML and images with format-specific extractors; keep page/slide/section references.
-- Table-aware extraction and metadata: headings, captions, page number, source filename, document version.
-- Hybrid retrieval: pgvector semantic search + PostgreSQL full-text/BM25-style lexical search, then fuse rankings (e.g., RRF).
-- Reranking: cross-encoder on a small retrieved candidate set; compare quality versus latency.
-- Chunking experiments: fixed-size vs recursive/sentence-aware vs semantic, using the same evaluation dataset.
-- Background ingestion: Redis + Celery (or equivalent), job states, retry handling, progress UI.
+- [ ] Add a source record with title, URL/file, source type, created/ingested dates and extraction status
+- [ ] Ingest saved article URLs and HTML with canonical URL and author/date metadata when available
+- [ ] Ingest YouTube links using available captions/transcripts; retain video URL and timestamps for citations
+- [ ] Ingest audio/voice notes; evaluate local Whisper transcription and keep transcript time offsets
+- [ ] Add format-specific OCR for scanned PDFs/images if real sources require it
+- [ ] Make ingestion repeatable: detect duplicates, report failures, allow retry and deletion
+- [ ] Show imported sources and extraction state in a simple UI
+- [ ] Verify citations open the original article/PDF page/video time/audio segment
 
-### Voice conversation — first usable release
+Definition of done: ingest at least one PDF, article, video transcript and voice note; each answer points back to the right source location.
 
-Add a microphone button to Next.js. User speaks in Hindi, English or Hinglish; speech is transcribed or interpreted; the existing RAG pipeline retrieves document evidence; the answer is shown as text AND spoken aloud.
+## Phase 3 — Knowledge graph + GraphRAG
 
-Two implementation options: (A) chained speech-to-text → RAG → text-to-speech, easier to inspect and cite; (B) low-latency realtime speech-to-speech with tool calling, better conversational turn-taking. Start with A for transparency; benchmark B as an enhancement.
+Goal: Find connections across sources and answer multi-hop questions with traceable evidence.
 
-| Voice component | Recommended option / purpose |
-| --- | --- |
-| Browser capture | MediaDevices.getUserMedia + Web Audio API; microphone permissions |
-| Speech-to-text (STT) | Provider adapter: gpt-transcribe / gpt-live-transcribe or evaluated Indian-language provider |
-| RAG grounding | Reuse authenticated /rag/query retrieval and citation logic |
-| Text-to-speech (TTS) | Provider adapter for Hindi/English voices; stream audio where supported |
-| Realtime upgrade | OpenAI Realtime API via WebRTC for browser; server issues ephemeral credentials |
-| Playback controls | Start/stop/mute, captions, replay, interrupt and error handling |
-| Languages | Explicit English, Hindi, Hinglish mode plus automatic detection when reliable |
-| Transcripts | Show editable transcript and source citations alongside audio |
+- [ ] Define a small graph schema for entities (people, projects, concepts, places) and typed relationships
+- [ ] Extract entities and relationships from chunks; store the supporting source ID, page/time/URL and text span for each claim
+- [ ] Evaluate Neo4j against PostgreSQL graph tables for this project's query patterns; choose one and document why
+- [ ] Build graph entity deduplication/linking so “same concept, different wording” can connect safely
+- [ ] Combine vector retrieval with graph traversal; keep graph expansion bounded and permission-filtered
+- [ ] Generate multi-hop answers that explain each connection and cite every supporting source hop
+- [ ] Add “why are these connected?” and cross-source questions to a small gold evaluation set
+- [ ] Render an interactive node/edge map; clicking a node or edge opens its evidence
+- [ ] Compare GraphRAG answers with the Phase 1 vector-only baseline for usefulness and unsupported connections
 
-### Voice UX acceptance criteria
+Definition of done: answer a question that genuinely requires connecting at least two sources, show the intermediate entities/relationships, and let the user inspect evidence for each edge.
 
-- Ask “What is the leave policy?” in English and receive a spoken, cited response.
-- Ask “Mujhe leave policy samjhao” in Hinglish and receive a natural Hinglish answer, not forced English.
-- Ask in Hindi (Devanagari or speech) and receive a Hindi response where the selected provider supports it.
-- Preserve source references on screen; voice never invents citations.
-- Test code-switching, Indian accents, background noise, interruptions, latency, privacy consent and permission denial.
+Implementation note: Microsoft GraphRAG and Neo4j are options to evaluate, not assumed dependencies. Start with a minimal graph schema and measured use cases; avoid adopting a large framework before the baseline demonstrates a need.
 
-### Definition of done
+## Phase 4 — Personal product + privacy
 
-At least three document types ingested; hybrid retrieval benchmarked; voice input/output demonstrated in English, Hindi and Hinglish with transcripts, citations and fallback to text chat. Deploy v0.2.
+Goal: Make the second brain pleasant and safe for its owner to use regularly.
 
-## Phase 3 — Enterprise Security & Voice Hardening (Weeks 6–8)
+- [ ] Build source library, search, chat, citations and graph exploration UI
+- [ ] Add user identity if the app leaves single-user local use; scope every source and graph query to its owner
+- [ ] Add deletion/export controls and define retention for originals, transcripts and derived graph data
+- [ ] Protect secrets, rate-limit expensive ingestion/model calls and log useful operational events
+- [ ] Add optional voice Q&A in English/Hindi/Hinglish through the same evidence retrieval path
+- [ ] Provide microphone consent, transcript display and audio retention controls
+- [ ] Check keyboard accessibility, screen-reader labels, responsive layout and error states
 
-Goal: Make the platform safe for multiple organizations, users and document access levels.
+Definition of done: a user can import, find, connect, ask about and delete their own sources without exposing data to another user.
 
-- OIDC/OAuth 2.0 login with an established identity provider (e.g., Auth.js integration, Keycloak or managed IdP).
-- Organization/tenant IDs on all relevant data; verify tenant isolation at query and database boundaries.
-- RBAC and document-level ACL filtering BEFORE retrieval results reach the model; consider PostgreSQL row-level security.
-- PII detection/redaction policy, secure secrets management, encryption, audit trails, retention/deletion flows.
-- Prompt-injection defenses: treat retrieved documents as untrusted data, restrict tools, validate outputs.
-- Secure voice: microphone consent, session expiry, ephemeral client credentials, audio retention controls, abuse limits.
-- Accessibility: keyboard navigation, transcripts/captions, reduced-motion and screen-reader support.
-- Threat modeling, security tests, cross-tenant negative tests, rate limiting and structured audit logs.
+## Phase 5 — Production + evaluation
 
-### Definition of done
+Goal: Know whether retrieval and connections are correct, and operate the service reliably.
 
-Two tenants cannot access each other’s documents through any UI/API/retrieval path. Voice and text sessions follow identical permissions. Sensitive data handling and deletion are documented. Deploy v0.3.
+- [ ] Build a versioned evaluation set for retrieval recall, answer faithfulness, citation accuracy and multi-hop connection quality
+- [ ] Track unsupported entity links and false relationships; provide a way to correct or dismiss them
+- [ ] Add structured logs, traces, latency/error metrics and model cost tracking
+- [ ] Add retries/timeouts, background jobs and backpressure for slow ingestion
+- [ ] Add database migrations, backup/restore, deployment automation and rollback instructions
+- [ ] Run security, load and recovery checks before public deployment
+- [ ] Publish a demo and architecture notes explaining vector-only RAG versus GraphRAG trade-offs
 
-## Phase 4 — Agentic RAG & GraphRAG (Weeks 9–13)
-
-Goal: Support carefully bounded multi-step information tasks without sacrificing groundedness or control.
-
-- Agentic RAG: deterministic workflow first; add tool calling only for defined needs such as retrieve, compare, summarize and cite.
-- LangGraph or equivalent state-machine orchestration for bounded multi-step flows, checkpoints and human approvals.
-- GraphRAG: extract entities/relationships from documents; evaluate Neo4j or PostgreSQL graph-like tables based on use case.
-- Multi-document comparison, follow-up questions, clarification, evidence aggregation and contradiction detection.
-- Strict maximum steps, tool allowlists, cost budgets, timeouts and traceability.
-- Agent evaluation: task success, source accuracy, tool misuse, latency and cost.
-
-### Definition of done
-
-Demonstrate a cross-document comparison that cites each source, stops safely when evidence is missing and obeys access permissions. Deploy v0.4.
-
-## Phase 5 — Production Excellence (Weeks 14–20)
-
-Goal: Make the system measurable, reliable, observable, affordable and maintainable.
-
-- Model gateway: provider-neutral LLM/embedding interfaces, fallbacks, timeouts, retries and cost tracking.
-- Evaluation: retrieval Recall@k, MRR, nDCG; answer faithfulness, citation precision, refusal correctness and human review.
-- Voice evaluation: word error rate, code-switching accuracy, time-to-first-audio, interruption recovery, spoken-answer quality.
-- Observability: OpenTelemetry traces, metrics, logs, dashboards and alerting; instrument ingest → retrieve → generate.
-- Performance: caching, batch embeddings, index tuning, concurrency limits, load tests and queue backpressure.
-- CI/CD: unit/integration/e2e/security tests, container scanning, staged deployments and rollback procedures.
-- Operational readiness: backups/restore drills, migration plans, SLOs, runbooks, data lifecycle and cost budgets.
-- Documentation: architecture decision records, API reference, setup guide, diagrams, demo walkthrough and portfolio case study.
-
-### Definition of done
-
-Published v1.0 demo, reproducible deployment, passing evaluation thresholds, observable requests, secure access controls, and a documented incident/rollback process.
+Definition of done: repeatable deployment, measurable quality thresholds, observable failures, recoverable data and documented operating procedures.
 
 ## 2026 engineering practices worth learning
 
@@ -209,7 +197,8 @@ Published v1.0 demo, reproducible deployment, passing evaluation thresholds, obs
 | Background jobs | Redis + Celery | Asynchronous ingestion/retries |
 | LLM | OpenAI or Gemini via provider adapter | Grounded answer synthesis |
 | Agent orchestration | LangGraph (only when needed) | Bounded stateful workflows |
-| Graph retrieval | Neo4j or PostgreSQL schema | Entity/relation exploration |
+| Knowledge graph | Evaluate Neo4j vs PostgreSQL graph tables | Entity/relation storage with evidence links |
+| GraphRAG | Minimal custom graph + vector retrieval first; evaluate Microsoft GraphRAG when corpus size/use case warrants it | Multi-hop retrieval across sources |
 | Voice capture | Web Audio / MediaDevices | Microphone input |
 | STT | gpt-transcribe / realtime STT / evaluated alternative | Hindi/English/Hinglish speech input |
 | TTS / realtime | TTS provider / OpenAI Realtime API | Spoken answers and low-latency conversations |
@@ -227,6 +216,7 @@ Published v1.0 demo, reproducible deployment, passing evaluation thresholds, obs
 | Term | Meaning |
 | --- | --- |
 | RAG | Retrieve relevant source passages before generating an answer |
+| GraphRAG | Combine knowledge-graph entities/relationships with source evidence to answer connection and multi-hop questions |
 | Chunk | A smaller passage from a larger document |
 | Embedding | A numerical vector representing text meaning |
 | Vector similarity | Mathematical closeness between embeddings |
@@ -249,9 +239,9 @@ We keep main stable and do development on phase-specific branches. Do not push u
 | --- | --- |
 | main | Stable, reviewed releases only |
 | phase/01-core-rag | Core PDF RAG MVP |
-| phase/02-multimodal-rag | Multimodal, retrieval quality, voice MVP |
-| phase/03-enterprise-security | Tenant isolation, identity and voice hardening |
-| phase/04-agentic-graphrag | Agent workflows and GraphRAG |
+| phase/02-personal-sources | Articles, video transcripts, voice notes and source metadata |
+| phase/03-graphrag | Entity/relation extraction, graph + vector retrieval, graph UI |
+| phase/04-personal-product | User experience, privacy, ownership and optional voice Q&A |
 | phase/05-production-hardening | Evaluation, reliability and deployment |
 
 ### Commit procedure for each milestone
@@ -274,48 +264,6 @@ evaluations/ — gold questions, expected evidence and metrics
 infrastructure/ — Docker, deployment configuration  
 docs/ — architecture decisions, setup, runbooks  
 .github/workflows/ — continuous integration
-
-## Milestone checklists
-
-### Phase 1
-
-- [ ] PDF upload works
-- [ ] Chunks have page/source metadata
-- [ ] Embeddings and pgvector work
-- [ ] Grounded answer with citation
-- [ ] Next.js UI
-- [ ] CI + deploy v0.1
-
-### Phase 2
-
-- [ ] OCR + extra formats
-- [ ] Hybrid search + reranking
-- [ ] Voice input and spoken answers
-- [ ] Hindi / English / Hinglish tests
-- [ ] Deploy v0.2
-
-### Phase 3
-
-- [ ] OIDC login
-- [ ] Tenant isolation
-- [ ] Document ACL tests
-- [ ] Voice privacy controls
-- [ ] Deploy v0.3
-
-### Phase 4
-
-- [ ] Bounded agent workflow
-- [ ] Graph retrieval experiment
-- [ ] Source-traceable multi-document task
-- [ ] Deploy v0.4
-
-### Phase 5
-
-- [ ] Regression eval suite
-- [ ] Observability dashboards
-- [ ] Security/load tests
-- [ ] Backup and rollback
-- [ ] Deploy v1.0
 
 ## Voice architecture — practical reference
 
@@ -370,4 +318,4 @@ Option B (later): microphone → realtime speech-to-speech session → controlle
 
 Planning note: This roadmap reflects technologies and practices relevant in late 2026, not a guarantee that every named provider, model, package version or language is supported in your deployment region. Verify current API pricing, licensing, supported languages and versions when implementing each phase.
 
-*Enterprise Multimodal RAG • 2026 Engineering Roadmap • Working reference*
+*GraphRAG Personal Second Brain • 2026 Phase Tracker • Working reference*

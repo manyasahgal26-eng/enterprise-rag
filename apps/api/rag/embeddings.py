@@ -1,5 +1,10 @@
 
-from sentence_transformers import SentenceTransformer
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def get_embedding_service():
+    return EmbeddingService()
 
 
 class EmbeddingService:
@@ -7,6 +12,8 @@ class EmbeddingService:
         self,
         model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
     ):
+        from sentence_transformers import SentenceTransformer
+
         self.model = SentenceTransformer(model_name)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
